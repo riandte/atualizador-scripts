@@ -1,0 +1,164 @@
+{$ifexists
+  SELECT ver_minor
+  FROM tabparam
+  WHERE ver_major = 11 AND ver_minor = 1 AND ver_build = 1
+}
+
+{$ifnexists
+  SELECT RDB$FIELD_NAME
+  FROM RDB$RELATION_FIELDS
+  WHERE RDB$RELATION_NAME = 'CLIENTE' AND RDB$FIELD_NAME = 'ID_ADQUIRENTE_EQUALS'}
+ALTER TABLE CLIENTE ADD ID_ADQUIRENTE_EQUALS INT;
+{$endif}
+
+{$ifnexists
+  SELECT RDB$FIELD_NAME
+  FROM RDB$RELATION_FIELDS
+  WHERE RDB$RELATION_NAME = 'TBL_CARTOES_BANDEIRAS' AND RDB$FIELD_NAME = 'ID_EQUALS'}
+ALTER TABLE TBL_CARTOES_BANDEIRAS ADD ID_EQUALS INT;
+{$endif}
+
+{$ifnexists
+  SELECT RDB$FIELD_NAME
+  FROM RDB$RELATION_FIELDS
+  WHERE RDB$RELATION_NAME = 'TBL_RECBTO_ELETR' AND RDB$FIELD_NAME = 'ENVIADO_EQUALS'}
+ALTER TABLE TBL_RECBTO_ELETR ADD ENVIADO_EQUALS BOOL_STR;
+{$endif}
+
+
+/******************************************************************************/
+/****                            Creating views                            ****/
+/******************************************************************************/
+CREATE OR ALTER VIEW CARTOES_BANDEIRAS (
+    ID,
+    CODIGO,
+    DESCRICAO,
+    CODIGO_BANDEIRA,
+    HABILITADO,
+    ID_EQUALS)
+AS
+select
+  id, codigo, descricao, codigo_bandeira, habilitado, id_equals
+from tbl_cartoes_bandeiras;
+
+CREATE OR ALTER VIEW RECBTO_ELETR (
+    ID,
+    DH_LANC,
+    DH_TRANSACAO,
+    NUM_AUT,
+    ADM_ID,
+    TIPO,
+    NSU,
+    BANDEIRA_ID,
+    VR_VENDA,
+    PERC_TAXA_ADM,
+    PERC_TAXA_ANTECIP,
+    VR_LIQ,
+    NUM_PARCELAS,
+    TIPO_PARCELAMENTO,
+    STATUS,
+    NOTA_ID,
+    PEDIDO_ID,
+    CLIENTE_ID,
+    CAIXA_ID,
+    SESSAO_ID,
+    ENVIADO_EQUALS)
+AS
+select
+  id, dh_lanc, dh_transacao, num_aut, adm_id, tipo, nsu, bandeira_id, vr_venda, perc_taxa_adm,
+  perc_taxa_antecip, vr_liq, num_parcelas, tipo_parcelamento, status, nota_id, pedido_id,
+  cliente_id, caixa_id, sessao_id, enviado_equals
+from tbl_recbto_eletr;
+
+commit work;
+
+SET TERM ^ ;
+
+CREATE OR ALTER trigger notas_chk_num_repetido_ins for notas
+active before insert position 1
+AS
+BEGIN
+  IF (NEW.TIPO = 'S') THEN
+    IF (NEW.ESPECIE = 'N') THEN
+    BEGIN
+      IF (EXISTS (SELECT ID FROM NOTAS WHERE
+            DOCUMENTO IS NOT DISTINCT FROM NEW.DOCUMENTO
+            AND SERIE IS NOT DISTINCT FROM NEW.SERIE
+            AND TIPO IS NOT DISTINCT FROM NEW.TIPO
+            AND MODELO IS NOT DISTINCT FROM NEW.MODELO
+            AND AMBIENTE IS NOT DISTINCT FROM NEW.AMBIENTE)) THEN
+        EXCEPTION ENOTA_JA_CADAST;
+    END
+    ELSE IF ((NEW.MODELO = '37') or (NEW.MODELO = '59') ) THEN
+    BEGIN
+      IF (EXISTS (SELECT ID FROM NOTAS WHERE
+            DOCUMENTO IS NOT DISTINCT FROM NEW.DOCUMENTO
+            AND SERIE IS NOT DISTINCT FROM NEW.SERIE
+            AND TIPO IS NOT DISTINCT FROM NEW.TIPO
+            AND MODELO IS NOT DISTINCT FROM NEW.MODELO
+            AND NUM_ECF IS NOT DISTINCT FROM NEW.NUM_ECF
+            AND NUMERO_SERIE_ECF IS NOT DISTINCT FROM NEW.NUMERO_SERIE_ECF)) THEN
+        EXCEPTION ENOTA_JA_CADAST;
+    END
+    ELSE IF (NEW.MODELO = '65') THEN
+    BEGIN
+      IF (EXISTS (SELECT ID FROM NOTAS WHERE
+            DOCUMENTO IS NOT DISTINCT FROM NEW.DOCUMENTO
+            AND SERIE IS NOT DISTINCT FROM NEW.SERIE
+            AND TIPO IS NOT DISTINCT FROM NEW.TIPO
+            AND MODELO IS NOT DISTINCT FROM NEW.MODELO
+            AND AMBIENTE IS NOT DISTINCT FROM NEW.AMBIENTE)) THEN
+        EXCEPTION ENOTA_JA_CADAST;
+    END
+END^
+
+
+CREATE OR ALTER TRIGGER NOTAS_CHK_NUM_REPETIDO_UPD FOR NOTAS
+ACTIVE BEFORE UPDATE POSITION 0
+AS
+BEGIN
+  IF (NEW.TIPO = 'S') THEN
+    IF (NEW.ESPECIE = 'N') THEN
+    BEGIN
+      IF (EXISTS (SELECT ID FROM NOTAS WHERE ID <> OLD.ID
+            AND DOCUMENTO IS NOT DISTINCT FROM NEW.DOCUMENTO
+            AND SERIE IS NOT DISTINCT FROM NEW.SERIE
+            AND TIPO IS NOT DISTINCT FROM NEW.TIPO
+            AND MODELO IS NOT DISTINCT FROM NEW.MODELO
+            AND AMBIENTE IS NOT DISTINCT FROM NEW.AMBIENTE)) THEN
+        EXCEPTION ENOTA_JA_CADAST;
+    END
+    ELSE IF ((NEW.MODELO = '37') or (NEW.MODELO = '59') ) THEN
+    BEGIN
+      IF (EXISTS (SELECT ID FROM NOTAS WHERE
+            DOCUMENTO IS NOT DISTINCT FROM NEW.DOCUMENTO
+            AND SERIE IS NOT DISTINCT FROM NEW.SERIE
+            AND TIPO IS NOT DISTINCT FROM NEW.TIPO
+            AND MODELO IS NOT DISTINCT FROM NEW.MODELO
+            AND NUM_ECF IS NOT DISTINCT FROM NEW.NUM_ECF
+            AND NUMERO_SERIE_ECF IS NOT DISTINCT FROM NEW.NUMERO_SERIE_ECF)) THEN
+        EXCEPTION ENOTA_JA_CADAST;
+    END
+    ELSE IF (NEW.MODELO = '65') THEN
+    BEGIN
+      IF (EXISTS (SELECT ID FROM NOTAS WHERE
+            DOCUMENTO IS NOT DISTINCT FROM NEW.DOCUMENTO
+            AND SERIE IS NOT DISTINCT FROM NEW.SERIE
+            AND TIPO IS NOT DISTINCT FROM NEW.TIPO
+            AND MODELO IS NOT DISTINCT FROM NEW.MODELO
+            AND AMBIENTE IS NOT DISTINCT FROM NEW.AMBIENTE
+            AND ID <> NEW.ID)) THEN
+        EXCEPTION ENOTA_JA_CADAST;
+    END
+END
+^
+
+SET TERM ; ^
+
+  update tabparam set ver_major = 11, ver_minor = 1, ver_build = 2 where ver_major = 11 and ver_minor = 1 and ver_build = 1;
+
+  commit work;
+{$else}
+  Erro: Script fora de ordem
+{$endif}
+
